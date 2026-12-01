@@ -5,13 +5,20 @@ import (
 	"time"
 
 	"github.com/confluentinc/confluent-kafka-go/v2/kafka"
+	"github.com/prajat/go-kafka/internal/shared"
 )
 
-func main() {
+type KafkaConsumer struct {
+	consumer *kafka.Consumer
+}
+
+func NewKafkaConsumer() *KafkaConsumer {
+
+	cfg := shared.NewKafkaConfig()
 
 	c, err := kafka.NewConsumer(&kafka.ConfigMap{
-		"bootstrap.servers": "localhost",
-		"group.id":          "myGroup",
+		"bootstrap.servers": cfg.Host,
+		"group.id":          cfg.ConsumerGroup,
 		"auto.offset.reset": "earliest",
 	})
 
@@ -41,4 +48,8 @@ func main() {
 	}
 
 	c.Close()
+
+	return &KafkaConsumer{
+		consumer: c,
+	}
 }

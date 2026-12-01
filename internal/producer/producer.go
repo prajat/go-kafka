@@ -7,34 +7,28 @@ import (
 	"github.com/confluentinc/confluent-kafka-go/v2/schemaregistry"
 	"github.com/confluentinc/confluent-kafka-go/v2/schemaregistry/serde"
 	"github.com/confluentinc/confluent-kafka-go/v2/schemaregistry/serde/jsonschema"
+	"github.com/prajat/go-kafka/internal/shared"
 )
 
-type User struct {
-	Name           string `json:"name"`
-	FavoriteNumber int    `json:"favorite_number"`
+type kafkaProducer struct {
+	producer *kafka.Producer
+	topic    string
 }
 
-func main() {
+func NewKafkaProducer(topic string) *kafkaProducer {
 
-	topic := "myTopic"
+	cfg := shared.NewKafkaConfig()
 
-	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": "localhost"})
+	if topic == "" {
+		topic = cfg.Topic
+	}
+
+	p, err := kafka.NewProducer(&kafka.ConfigMap{"bootstrap.servers": cfg.Host})
 	if err != nil {
 		panic(err)
 	}
 
 	defer p.Close()
-
-	// Schema Registry serializer: registers and validates the schema on produce.
-	client, err := schemaregistry.NewClient(schemaregistry.NewConfig("http://localhost:8081"))
-	if err != nil {
-		panic(err)
-	}
-
-	ser, err := jsonschema.NewSerializer(client, serde.ValueSerde, jsonschema.NewSerializerConfig())
-	if err != nil {
-		panic(err)
-	}
 
 	// Delivery report handler for produced messages
 	go func() {
@@ -50,14 +44,31 @@ func main() {
 		}
 	}()
 
-	// Produce a message to the topic (asynchronously)
-	value := User{Name: "Confluent", FavoriteNumber: 42}
-	payload, err := ser.Serialize(topic, &value)
+	return &kafkaProducer{
+		producer: p,
+		topic:    topic,
+	}
+}
+
+// Produce a message to the topic (asynchronously)
+func (p *kafkaProducer) Produce(topic string, data any) {
+	// Schema Registry serializer: registers and validates the schema on produce.
+	client, err := schemaregistry.NewClient(schemaregistry.NewConfig("http://localhost:8081"))
 	if err != nil {
 		panic(err)
 	}
 
-	p.Produce(&kafka.Message{
+	ser, err := jsonschema.NewSerializer(client, serde.ValueSerde, jsonschema.NewSerializerConfig())
+	if err != nil {
+		panic(err)
+	}
+
+	payload, err := ser.Serialize(topic, &data)
+	if err != nil {
+		panic(err)
+	}
+
+	p.producer.Produce(&kafka.Message{
 		TopicPartition: kafka.TopicPartition{Topic: &topic, Partition: kafka.PartitionAny},
 		Value:          payload,
 	}, nil)
