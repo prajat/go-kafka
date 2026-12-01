@@ -2,7 +2,10 @@ module github.com/prajat/go-kafka
 
 go 1.27.4
 
-require github.com/confluentinc/confluent-kafka-go/v2 v2.16.1
+require (
+	github.com/confluentinc/confluent-kafka-go/v2 v2.16.1
+	github.com/sirupsen/logrus v1.10.2
+)
 
 require (
 	github.com/Azure/azure-sdk-for-go/sdk/azcore v1.22.0 // indirect

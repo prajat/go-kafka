@@ -10,12 +10,12 @@ import (
 	"github.com/prajat/go-kafka/internal/shared"
 )
 
-type kafkaProducer struct {
+type KafkaProducer struct {
 	producer *kafka.Producer
 	topic    string
 }
 
-func NewKafkaProducer(topic string) *kafkaProducer {
+func NewKafkaProducer(topic string) *KafkaProducer {
 
 	cfg := shared.NewKafkaConfig()
 
@@ -27,8 +27,6 @@ func NewKafkaProducer(topic string) *kafkaProducer {
 	if err != nil {
 		panic(err)
 	}
-
-	defer p.Close()
 
 	// Delivery report handler for produced messages
 	go func() {
@@ -44,14 +42,24 @@ func NewKafkaProducer(topic string) *kafkaProducer {
 		}
 	}()
 
-	return &kafkaProducer{
+	return &KafkaProducer{
 		producer: p,
 		topic:    topic,
 	}
 }
 
+func (p *KafkaProducer) Produce(msg string) {
+	err := p.producer.Produce(&kafka.Message{
+		TopicPartition: kafka.TopicPartition{Topic: &p.topic, Partition: kafka.PartitionAny},
+		Value:          []byte(msg),
+	}, nil)
+	if err != nil {
+		fmt.Printf("error producing msg := %v\n", err)
+	}
+}
+
 // Produce a message to the topic (asynchronously)
-func (p *kafkaProducer) Produce(topic string, data any) {
+func (p *KafkaProducer) ProduceAny(data any) {
 	// Schema Registry serializer: registers and validates the schema on produce.
 	client, err := schemaregistry.NewClient(schemaregistry.NewConfig("http://localhost:8081"))
 	if err != nil {
@@ -63,13 +71,13 @@ func (p *kafkaProducer) Produce(topic string, data any) {
 		panic(err)
 	}
 
-	payload, err := ser.Serialize(topic, &data)
+	payload, err := ser.Serialize(p.topic, &data)
 	if err != nil {
 		panic(err)
 	}
 
 	p.producer.Produce(&kafka.Message{
-		TopicPartition: kafka.TopicPartition{Topic: &topic, Partition: kafka.PartitionAny},
+		TopicPartition: kafka.TopicPartition{Topic: &p.topic, Partition: kafka.PartitionAny},
 		Value:          payload,
 	}, nil)
 
